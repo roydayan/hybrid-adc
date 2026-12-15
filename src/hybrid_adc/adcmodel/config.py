@@ -137,7 +137,8 @@ class Bucket:
     hi: float  # SAR range end, = lo + M * lsb
     vref: float  # = hi - lo
     lsb: float
-    n_off: int  # signed size of the offset capacitor, in unit capacitors
+    origin: int  # where the bare CDAC range starts, in LSB: -M/2 (differential, mid-scale) or 0
+    n_off: int  # signed size of the offset capacitor, in unit capacitors: lo / LSB - origin
     c_arr: float  # binary array plus dummy, = M C_u
     c_off: float
     c_par: float
@@ -169,11 +170,11 @@ def _per_bucket(value, n: int, name: str) -> list:
 
 
 def sar_grid(lo: float, hi: float, bits: int) -> tuple[int, float]:
-    """Choose (n_off, lsb) so that [n_off lsb, (n_off + M) lsb] covers [lo, hi].
+    """Choose (n_lo, lsb) so that [n_lo lsb, (n_lo + M) lsb] covers [lo, hi].
 
     The offset capacitor is a whole number of unit capacitors, so the range
     start must lie on the LSB grid. lsb = (hi - lo) / M if lo already does;
-    otherwise lsb = (hi - lo) / (M - 1) and n_off = floor(lo / lsb), which
+    otherwise lsb = (hi - lo) / (M - 1) and n_lo = floor(lo / lsb), which
     costs at most one LSB of span.
     """
     levels = 2**bits
@@ -235,7 +236,9 @@ def derive(cfg: ADCModelConfig) -> Derived:
         if hi_t <= lo_t:
             raise ValueError(f"bucket {k}: SAR range [{lo_t}, {hi_t}] is empty")
         levels = 2**n_bits
-        n_off, lsb = sar_grid(lo_t, hi_t, n_bits)
+        n_lo, lsb = sar_grid(lo_t, hi_t, n_bits)
+        origin = -levels // 2 if proc.differential else 0
+        n_off = n_lo - origin
         c_arr = levels * cfg.unit_cap  # binary caps 2^i C_u plus one dummy C_u
         c_off = abs(n_off) * cfg.unit_cap
         c_par = cfg.parasitic_ratio * c_arr
@@ -247,10 +250,11 @@ def derive(cfg: ADCModelConfig) -> Derived:
                 bits=n_bits,
                 levels=levels,
                 region=(edges[k], edges[k + 1]),
-                lo=n_off * lsb,
-                hi=(n_off + levels) * lsb,
+                lo=n_lo * lsb,
+                hi=(n_lo + levels) * lsb,
                 vref=levels * lsb,
                 lsb=lsb,
+                origin=origin,
                 n_off=n_off,
                 c_arr=c_arr,
                 c_off=c_off,
@@ -304,9 +308,9 @@ def describe(cfg: ADCModelConfig) -> list[tuple[str, str, str]]:
     ]
     for b in d.buckets:
         rows += [
-            (f"bucket {b.index}: SAR range", f"[{mv(b.lo)}, {mv(b.hi)}]", "[n_off LSB, (n_off + M) LSB], see sar_grid"),
+            (f"bucket {b.index}: SAR range", f"[{mv(b.lo)}, {mv(b.hi)}]", "[n_lo LSB, (n_lo + M) LSB], see sar_grid"),
             (f"bucket {b.index}: V_ref, LSB", f"{mv(b.vref)}, {mv(b.lsb)}", "V_ref = M LSB"),
-            (f"bucket {b.index}: offset cap", f"{b.n_off:+d} C_u", "round(lo / LSB)"),
+            (f"bucket {b.index}: offset cap", f"{b.n_off:+d} C_u", "lo / LSB - origin (origin = -M/2 if differential)"),
             (f"bucket {b.index}: C_arr, C_sum", f"{b.c_arr * 1e15:.1f} fF, {b.c_sum * 1e15:.1f} fF", "M C_u ; C_arr + C_off + C_p"),
             (f"bucket {b.index}: kT/C noise", mv(b.sigma_ktc), "sqrt(n_d kT C_sum) / C_arr"),
             (f"bucket {b.index}: comparator noise, input-referred", mv(b.sigma_cmp), "sigma_cmp C_sum / C_arr"),

@@ -5,13 +5,14 @@ accuracy of HuggingFace models. Crossbars are simulated with
 [CrossSim](https://github.com/sandialabs/cross-sim) 3.2.1; the ADCs are defined here.
 
 Developed locally and synced to the compute server (`asic2-gpus`,
-`~/projects/scratch/hybrid-adc-quant`) through this remote.
+`~/projects/scratch/hybrid-adc`) through this remote.
 
 ## Status
 
 First minimal version. The ADC maths and config loading were checked locally;
 nothing that needs PyTorch or CrossSim has been run yet. `tests/test_crosssim.py`
-is the first thing to run once an environment exists.
+is the first thing to run once an environment exists. The circuit-level model in `adcmodel/` and its tests have not been run
+either (no NumPy or pytest locally).
 
 ## Install and run
 
@@ -59,6 +60,21 @@ ideal default.
 | `src/hybrid_adc/models.py` | Model loading; `nn.Linear` to analog conversion |
 | `src/hybrid_adc/tasks.py` | Evaluation tasks (perplexity so far) |
 | `src/hybrid_adc/run.py` | Command line entry point |
+| `src/hybrid_adc/adcmodel/` | Circuit-level behavioural model of the hybrid ADC, with closed-form estimates and cost ([docs/adc_model.md](docs/adc_model.md)) |
+| `configs/` | Example run configs: `opt125m_uniform.yaml`, `opt125m_hybrid.yaml` |
+| `tests/` | `test_adc.py`, `test_config.py` (no simulator needed); `test_adcmodel.py` (circuit model, NumPy only); `test_crosssim.py` (needs PyTorch and CrossSim) |
+| `docs/adc_model.md` | Derivations and parameters of the circuit-level ADC model |
+| `pyproject.toml` | Package metadata, pinned CrossSim dependency, `gpu`/`dev` extras |
+
+## Circuit-level ADC model
+
+`hybrid_adc.adcmodel` models the hybrid ADC as circuits: coarse comparators, then
+per-bucket charge-redistribution SARs with offset capacitors. It includes kT/C,
+comparator noise and offset, capacitor mismatch, gain error, wrong-bucket decisions
+and clipping, plus closed-form ENOB, DNL/INL, energy, area and latency.
+`python -m hybrid_adc.adcmodel.selfcheck --params` compares its Monte Carlo
+results with the closed forms. It is not yet wired into the crossbar runs; see
+[docs/adc_model.md](docs/adc_model.md).
 
 ## Extending
 

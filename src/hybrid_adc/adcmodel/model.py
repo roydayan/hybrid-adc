@@ -95,7 +95,8 @@ def coarse_decide(v, cfg, d, inst, rng):
 def sar_convert(v, k, cfg, d, inst, rng, energy: bool = False):
     """Convert v with bucket k's SAR. Returns (code, energy per sample in J, or None).
 
-    Bit i is kept when v + n_kTC + os + n_cmp > V_ref (1 + eps) (s C_off + sum of kept C + C_i) / C_arr.
+    Bit i is kept when v + n_kTC + os + n_cmp > V_ref (1 + eps) (origin + s C_off + sum of kept C + C_i) / C_arr,
+    origin = -M/2 unit caps for a differential (mid-scale) CDAC, else 0.
     """
     b, fx = d.buckets[k], cfg.effects
     caps = inst.caps[k]
@@ -114,9 +115,9 @@ def sar_convert(v, k, cfg, d, inst, rng, energy: bool = False):
         c_sum = c_arr + c_off + b.c_par / cfg.unit_cap
         p_on = c_off if sign > 0 else 0.0
         charge = np.full(v.shape, 0.0 if sign > 0 else c_off)  # precharge of a negative offset cap
-        prev_net = 0.0
+        prev_net = float(b.origin)
     for step, i in enumerate(range(b.bits - 1, -1, -1)):
-        net = sign * c_off + acc + caps[i]
+        net = b.origin + sign * c_off + acc + caps[i]
         if energy:
             new = caps[i] + (p_on if step == 0 else 0.0)
             charge += new - (p_on + acc + caps[i]) * (net - prev_net) / c_sum

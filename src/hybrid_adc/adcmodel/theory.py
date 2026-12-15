@@ -46,14 +46,14 @@ def transition_variance(cfg: ADCModelConfig, k: int, c: int, d: Derived | None =
     """Var(delta_c): spread of transition c of SAR k (between codes c-1 and c), V^2.
 
     delta_c = (mismatch) + (comparator offset) + eps T_c, with
-    Var(mismatch) = sigma_u^2 [c + n + (n^2 - c^2)/M] LSB^2 (n = |n_off|).
+    Var(mismatch) = sigma_u^2 [c + |n_off| + (n_lo^2 - c^2)/M] LSB^2, n_lo = lo / LSB.
     """
     d = d or derive(cfg)
     b, fx = d.buckets[k], cfg.effects
-    n, m = abs(b.n_off), b.levels
+    n, n_lo, m = abs(b.n_off), round(b.lo / b.lsb), b.levels
     var = 0.0
     if fx.cap_mismatch:
-        var += b.sigma_u**2 * (c + n + (n * n - c * c) / m) * b.lsb**2
+        var += b.sigma_u**2 * (c + n + (n_lo * n_lo - c * c) / m) * b.lsb**2
     if fx.comparator_offset:
         var += b.sigma_os**2
     if fx.reference_error:
