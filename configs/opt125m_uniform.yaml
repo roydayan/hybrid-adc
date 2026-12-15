@@ -1,0 +1,6 @@
+# Baseline: OPT-125M perplexity with an ideal uniform 8-bit ADC on every bit-sliced partial sum.
+model:
+  name: facebook/opt-125m
+adc:
+  kind: uniform
+  bits: 8

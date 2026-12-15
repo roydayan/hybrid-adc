@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hybrid-adc"
+version = "0.1.0"
+description = "Inference accuracy of HuggingFace models on analog crossbars with configurable ADCs"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy",
+    "pyyaml",
+    "torch",
+    "transformers",
+    "datasets",
+    # CrossSim 3.2.1, pinned: its parameter system is due to change in 4.0.
+    "CrossSim @ git+https://github.com/sandialabs/cross-sim@b1f4755188ea7b38a71f61075cff7045ab6b589f",
+]
+
+[project.optional-dependencies]
+gpu = ["cupy-cuda12x"]
+dev = ["pytest"]
+
+[project.scripts]
+hybrid-adc = "hybrid_adc.run:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

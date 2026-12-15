@@ -1,0 +1,9 @@
+# Same crossbar, hybrid ADC: partial sums below 1/8 of full scale go to a
+# 6-bit SAR with a small reference, larger ones to a 6-bit SAR with the full reference.
+model:
+  name: facebook/opt-125m
+adc:
+  kind: hybrid
+  bits: 6
+  thresholds: [0.125]
+  v_refs: [0.125, 1.0]
