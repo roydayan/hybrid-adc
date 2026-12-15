@@ -24,9 +24,13 @@ def test_ideal_error_is_at_most_half_an_lsb_in_every_bucket(layout):
     cfg = ideal(**layout)
     d = derive(cfg)
     for b in d.buckets:
-        v = np.linspace(*b.region, 20001)[:-1]
-        _, value = adc(v, cfg, np.random.default_rng(0))
-        assert np.abs(value - v).max() <= b.lsb / 2 + 1e-12
+        v = np.linspace(*b.region, 20001)
+        # Strict > routes each internal threshold to the lower bucket.
+        if b.index > 0:
+            v = v[1:]
+        out = convert(v, cfg, np.random.default_rng(0))
+        assert np.all(out.bucket == b.index)
+        assert np.abs(out.value - v).max() <= b.lsb / 2 + 1e-12
 
 
 @pytest.mark.parametrize("layout", LAYOUTS)
